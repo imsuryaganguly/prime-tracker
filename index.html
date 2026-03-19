@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRIME — Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0a0a0a;--surface:#111;--surface-hover:#1a1a1a;--border:#222;--border-accent:#333;--text-primary:#e8e8e8;--text-secondary:#888;--text-muted:#555;--accent:#c9fb00;--accent-glow:rgba(201,251,0,0.15);--done:#c9fb00;--skip:#ff3d3d}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text-primary);font-family:'Outfit',sans-serif;min-height:100vh;overflow-x:hidden}
+  .grain{position:fixed;top:0;left:0;width:100%;height:100%;opacity:.03;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");z-index:9999}
+  .container{max-width:880px;margin:0 auto;padding:40px 24px 140px}
+  .header{text-align:center;margin-bottom:48px;position:relative}
+  .header::after{content:'';position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);width:60px;height:2px;background:var(--accent);box-shadow:0 0 20px var(--accent-glow)}
+  .prime-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:6px;text-transform:uppercase;color:var(--accent);margin-bottom:12px;opacity:0;animation:fadeDown .6s ease forwards}
+  .day-title{font-size:48px;font-weight:900;letter-spacing:-2px;line-height:1;margin-bottom:8px;opacity:0;animation:fadeDown .6s ease .1s forwards}
+  .day-title span{color:var(--accent)}
+  .date-line{font-family:'Space Mono',monospace;font-size:13px;color:var(--text-secondary);opacity:0;animation:fadeDown .6s ease .2s forwards}
+  .streak-line{font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);margin-top:8px;opacity:0;animation:fadeDown .6s ease .25s forwards}
+  .progress-section{margin-bottom:40px;opacity:0;animation:fadeDown .6s ease .3s forwards}
+  .progress-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .progress-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--text-secondary)}
+  .progress-pct{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--accent)}
+  .progress-bar{width:100%;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+  .progress-fill{height:100%;width:0%;background:var(--accent);border-radius:3px;transition:width .8s cubic-bezier(.22,1,.36,1);box-shadow:0 0 12px var(--accent-glow)}
+  .pillar{margin-bottom:32px;border:1px solid var(--border);border-radius:12px;overflow:hidden;opacity:0;animation:fadeUp .5s ease forwards}
+  .pillar:nth-child(1){animation-delay:.4s}.pillar:nth-child(2){animation-delay:.5s}.pillar:nth-child(3){animation-delay:.6s}.pillar:nth-child(4){animation-delay:.7s}.pillar:nth-child(5){animation-delay:.8s}
+  .pillar-header{display:flex;align-items:center;gap:12px;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+  .pillar-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .pillar-name{font-weight:700;font-size:15px;letter-spacing:1px;text-transform:uppercase;flex:1}
+  .pillar-score{font-family:'Space Mono',monospace;font-size:13px;color:var(--text-muted)}
+  .pillar-body{padding:8px 0}
+  .action-item{display:flex;align-items:center;gap:14px;padding:12px 20px;transition:background .2s;cursor:pointer;user-select:none}
+  .action-item:hover{background:var(--surface-hover)}
+  .checkbox{width:22px;height:22px;border:2px solid var(--border-accent);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .25s}
+  .checkbox svg{width:14px;height:14px;opacity:0;transform:scale(.5);transition:all .25s}
+  .action-item.done .checkbox{background:var(--done);border-color:var(--done)}
+  .action-item.done .checkbox svg{opacity:1;transform:scale(1)}
+  .action-item.done .action-text{color:var(--text-muted);text-decoration:line-through}
+  .action-item.skipped .checkbox{background:var(--skip);border-color:var(--skip)}
+  .action-item.skipped .checkbox svg{opacity:1;transform:scale(1)}
+  .action-item.skipped .action-text{color:var(--text-muted);text-decoration:line-through;text-decoration-color:var(--skip)}
+  .action-text{font-size:15px;color:var(--text-primary);transition:all .25s;flex:1}
+  .action-meta{font-family:'Space Mono',monospace;font-size:11px;color:var(--text-muted);white-space:nowrap}
+  .action-btns{display:flex;gap:4px;opacity:0;transition:opacity .2s}
+  .action-item:hover .action-btns{opacity:1}
+  .action-btn{width:26px;height:26px;border-radius:6px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .2s}
+  .btn-done{background:rgba(201,251,0,.1);color:var(--done)}.btn-done:hover{background:rgba(201,251,0,.25)}
+  .btn-skip{background:rgba(255,61,61,.1);color:var(--skip)}.btn-skip:hover{background:rgba(255,61,61,.25)}
+  .btn-reset{background:rgba(136,136,136,.1);color:var(--text-secondary)}.btn-reset:hover{background:rgba(136,136,136,.25)}
+  .notes-section{margin-top:40px}
+  .section-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--text-secondary);margin-bottom:10px}
+  .notes-area{width:100%;min-height:100px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;color:var(--text-primary);font-family:'Outfit',sans-serif;font-size:14px;line-height:1.6;resize:vertical;outline:none;transition:border-color .3s}
+  .notes-area:focus{border-color:var(--accent)}
+  .notes-area::placeholder{color:var(--text-muted)}
+  .submit-section{margin-top:32px;text-align:center}
+  .submit-btn{padding:14px 48px;border-radius:10px;border:2px solid var(--accent);background:transparent;color:var(--accent);font-family:'Outfit',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .3s}
+  .submit-btn:hover{background:var(--accent);color:var(--bg);box-shadow:0 0 30px var(--accent-glow)}
+  .submit-btn:disabled{opacity:.3;cursor:not-allowed}.submit-btn:disabled:hover{background:transparent;color:var(--accent);box-shadow:none}
+  .submit-hint{font-family:'Space Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:10px}
+  .history-section{margin-top:48px;border-top:1px solid var(--border);padding-top:24px}
+  .history-toggle{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--text-secondary);cursor:pointer;background:none;border:none;padding:8px 0;transition:color .2s}
+  .history-toggle:hover{color:var(--accent)}
+  .history-list{margin-top:16px;display:none}
+  .history-list.open{display:block}
+  .history-day{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--surface)}
+  .history-day-name{font-size:14px;font-weight:500}
+  .history-day-stats{font-family:'Space Mono',monospace;font-size:12px;color:var(--text-secondary)}
+  .history-pct{color:var(--accent);font-weight:700}
+  .quote-section{margin-top:48px;text-align:center;padding:32px 24px;border-top:1px solid var(--border)}
+  .quote-text{font-size:16px;font-style:italic;color:var(--text-secondary);line-height:1.6;max-width:560px;margin:0 auto 8px}
+  .quote-author{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-muted)}
+  .summary-bar{position:fixed;bottom:0;left:0;width:100%;background:var(--surface);border-top:1px solid var(--border);padding:12px 24px;display:flex;justify-content:center;gap:32px;font-family:'Space Mono',monospace;font-size:12px;z-index:100;backdrop-filter:blur(12px)}
+  .summary-item{display:flex;align-items:center;gap:6px}
+  .summary-dot{width:8px;height:8px;border-radius:50%}
+  .modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);z-index:1000;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;max-width:500px;width:90%;text-align:center}
+  .modal h2{font-size:28px;font-weight:800;margin-bottom:4px}
+  .modal-sub{font-family:'Space Mono',monospace;font-size:12px;color:var(--text-muted);margin-bottom:16px}
+  .modal .modal-pct{font-family:'Space Mono',monospace;font-size:48px;font-weight:700;color:var(--accent);margin:12px 0}
+  .modal .modal-detail{font-size:14px;color:var(--text-secondary);margin-bottom:8px;line-height:1.6}
+  .modal-actions-list{text-align:left;margin:16px 0 24px;padding:0 16px}
+  .modal-action-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid var(--border)}
+  .modal-action-row:last-child{border:none}
+  .modal-action-name{color:var(--text-secondary)}
+  .modal-action-status{font-family:'Space Mono',monospace;font-size:12px}
+  .status-done{color:var(--done)}.status-skipped{color:var(--skip)}
+  .modal-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .modal-btn{padding:12px 28px;border-radius:8px;border:none;font-family:'Outfit',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s}
+  .modal-btn-primary{background:var(--accent);color:var(--bg)}.modal-btn-primary:hover{box-shadow:0 0 30px var(--accent-glow)}
+  .modal-btn-secondary{background:transparent;border:1px solid var(--border);color:var(--text-secondary)}.modal-btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+  .copied-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%) translateY(-60px);background:var(--accent);color:var(--bg);font-family:'Space Mono',monospace;font-size:13px;font-weight:700;padding:10px 24px;border-radius:8px;z-index:2000;transition:transform .4s cubic-bezier(.22,1,.36,1);pointer-events:none}
+  .copied-toast.show{transform:translateX(-50%) translateY(0)}
+  .whoop-banner{display:none;margin-bottom:32px;border:1px solid #00e676;border-radius:12px;overflow:hidden;background:rgba(0,230,118,0.04)}
+  .whoop-banner.show{display:block}
+  .whoop-banner-header{display:flex;align-items:center;gap:10px;padding:14px 20px;background:rgba(0,230,118,0.08);border-bottom:1px solid rgba(0,230,118,0.15)}
+  .whoop-banner-title{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#00e676}
+  .whoop-banner-body{padding:16px 20px}
+  .whoop-banner-text{font-size:14px;color:var(--text-secondary);line-height:1.7;margin-bottom:12px}
+  .whoop-file{font-family:'Space Mono',monospace;font-size:12px;color:var(--text-muted);padding:4px 0}
+  .whoop-file span{color:#00e676}
+  .whoop-steps{font-size:13px;color:var(--text-muted);margin-top:12px;line-height:1.8}
+  .whoop-steps strong{color:var(--text-secondary)}
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  @media(max-width:600px){.container{padding:28px 16px 140px}.day-title{font-size:36px}.action-btns{opacity:1}.summary-bar{gap:16px;font-size:11px;flex-wrap:wrap}.modal{padding:28px 20px}}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="copied-toast" id="toast">Copied to clipboard!</div>
+<div class="container">
+  <div class="header">
+    <div class="prime-label">Prime Tracker</div>
+    <div class="day-title">Day <span id="dayNum">1</span></div>
+    <div class="date-line" id="dateLine"></div>
+    <div class="streak-line" id="streakLine"></div>
+  </div>
+  <div class="progress-section">
+    <div class="progress-header">
+      <span class="progress-label">Daily Completion</span>
+      <span class="progress-pct" id="pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+  <div id="whoopBanner" class="whoop-banner">
+    <div class="whoop-banner-header">
+      <span class="whoop-banner-title">📊 Sunday — Whoop Data Upload</span>
+    </div>
+    <div class="whoop-banner-body">
+      <div class="whoop-banner-text">Export your Whoop data and upload these 4 CSV files to Claude (Health project):</div>
+      <div class="whoop-file"><span>1.</span> physiological_cycles.csv</div>
+      <div class="whoop-file"><span>2.</span> sleeps.csv</div>
+      <div class="whoop-file"><span>3.</span> workouts.csv</div>
+      <div class="whoop-file"><span>4.</span> journal_entries.csv</div>
+      <div class="whoop-steps">
+        <strong>How:</strong> Whoop App → Settings → Data Export → Download → Upload CSVs to Claude Health project
+      </div>
+    </div>
+  </div>
+  <div id="pillars"></div>
+  <div class="notes-section">
+    <div class="section-label">End-of-Day Notes</div>
+    <textarea class="notes-area" id="notesArea" placeholder="How did today go? Any wins, struggles, or reflections..."></textarea>
+  </div>
+  <div class="submit-section">
+    <button class="submit-btn" id="submitBtn" onclick="completeDay()">Complete Day</button>
+    <div class="submit-hint" id="submitHint">Mark all actions before submitting</div>
+  </div>
+  <div class="history-section">
+    <button class="history-toggle" id="histToggle" onclick="toggleHistory()">▸ Past Days</button>
+    <div class="history-list" id="historyList"></div>
+  </div>
+  <div class="quote-section">
+    <div class="quote-text" id="quoteText"></div>
+    <div class="quote-author" id="quoteAuthor"></div>
+  </div>
+</div>
+<div class="summary-bar">
+  <div class="summary-item"><div class="summary-dot" style="background:var(--done)"></div><span id="doneCount">0</span> Done</div>
+  <div class="summary-item"><div class="summary-dot" style="background:var(--skip)"></div><span id="skipCount">0</span> Skipped</div>
+  <div class="summary-item"><div class="summary-dot" style="background:var(--text-muted)"></div><span id="pendingCount">0</span> Pending</div>
+</div>
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="modalTitle">Day Complete</h2>
+    <div class="modal-sub" id="modalSub"></div>
+    <div class="modal-pct" id="modalPct">0%</div>
+    <div class="modal-detail" id="modalDetail"></div>
+    <div class="modal-actions-list" id="modalActions"></div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-secondary" onclick="copyReport()">📋 Copy Report for Claude</button>
+      <button class="modal-btn modal-btn-primary" onclick="advanceToNextDay()">Start Next Day →</button>
+    </div>
+  </div>
+</div>
+<script>
+const PRIME_START=new Date(2026,2,23),SK='prime_tracker_v4';
+const ACTIONS=[
+  {pillar:"Health",color:"#00e676",text:"Clean diet — hit protein target, no junk",meta:"All day",key:"clean_diet"},
+  {pillar:"Health",color:"#00e676",text:"7 hrs sleep (11 PM → 6 AM)",meta:"Non-negotiable",key:"sleep"},
+  {pillar:"Health",color:"#00e676",text:"Forearm training",meta:"12:00 PM",key:"forearms"},
+  {pillar:"Health",color:"#00e676",text:"10,000 steps",meta:"Track",key:"steps"},
+  {pillar:"Tech",color:"#448aff",text:"TUF Course — Morning block (2 hrs)",meta:"9-11 AM",key:"tuf_morning"},
+  {pillar:"Tech",color:"#448aff",text:"TUF Course — Night block (1.5 hrs)",meta:"9-10:30 PM",key:"tuf_night"},
+  {pillar:"Communication",color:"#ff6e40",text:"Revise Laws of Human Nature notes (1 chapter)",meta:"11-12 PM",key:"communication"},
+  {pillar:"Finance",color:"#ffd740",text:"Goela Course — 1 module / lesson",meta:"5-5:30 PM",key:"goela"},
+  {pillar:"Travel",color:"#e040fb",text:"45 min–1 hr drive (Virtus)",meta:"6:30 AM",key:"drive"},
+];
+const QUOTES=[
+  {t:"You have the right to work, but never to the fruit of work.",a:"Bhagavad Gita, 2.47"},
+  {t:"The impediment to action advances action. What stands in the way becomes the way.",a:"Marcus Aurelius"},
+  {t:"We are what we repeatedly do. Excellence, then, is not an act, but a habit.",a:"Aristotle"},
+  {t:"Grand strategy is the art of looking beyond the present battle and calculating ahead.",a:"Robert Greene"},
+  {t:"The future belongs to those who learn more skills and combine them in creative ways.",a:"Robert Greene, Mastery"},
+  {t:"Powerful people impress and intimidate by saying less.",a:"Robert Greene, 48 Laws of Power"},
+  {t:"It is your own bad strategies, not the opponent himself, that are your worst enemy.",a:"Robert Greene, 33 Strategies of War"},
+  {t:"The pain you feel today will be the strength you feel tomorrow.",a:"Unknown"},
+  {t:"Do not wait to strike till the iron is hot; but make it hot by striking.",a:"W.B. Yeats"},
+  {t:"A man who procrastinates in his choosing will inevitably have his choice made for him by circumstance.",a:"Hunter S. Thompson"},
+];
+const checkSVG=`<svg viewBox="0 0 14 14" fill="none" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 7.5 5.5 10.5 11.5 4"/></svg>`;
+const xSVG=`<svg viewBox="0 0 14 14" fill="none" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round"><line x1="3.5" y1="3.5" x2="10.5" y2="10.5"/><line x1="10.5" y1="3.5" x2="3.5" y2="10.5"/></svg>`;
+
+let data=JSON.parse(localStorage.getItem(SK))||{currentDay:1,today:{actions:ACTIONS.map(()=>'pending'),notes:'',completed:false},history:[]};
+function save(){localStorage.setItem(SK,JSON.stringify(data))}
+function getDayDate(d){const dt=new Date(PRIME_START);dt.setDate(dt.getDate()+d-1);return dt}
+function fmtDate(d){return d.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
+function fmtShort(d){return d.toISOString().split('T')[0]}
+function getStreak(){let s=0;for(let i=data.history.length-1;i>=0;i--){if(data.history[i].pct>=70)s++;else break}return s}
+
+function render(){
+  const dn=data.currentDay,dd=getDayDate(dn);
+  document.getElementById('dayNum').textContent=dn;
+  document.getElementById('dateLine').textContent=fmtDate(dd)+' — Tier 1';
+  document.title=`PRIME — Day ${dn}`;
+  const streak=getStreak(),sl=document.getElementById('streakLine');
+  if(streak>0){sl.textContent=`🔥 ${streak}-day streak (70%+ completion)`;sl.style.display='block'}
+  else if(data.history.length){sl.textContent='No active streak — build one today';sl.style.display='block'}
+  else{sl.style.display='none'}
+  const q=QUOTES[(dn-1)%QUOTES.length];
+  document.getElementById('quoteText').textContent=`"${q.t}"`;
+  document.getElementById('quoteAuthor').textContent=`— ${q.a}`;
+  document.getElementById('notesArea').value=data.today.notes;
+
+  // Sunday Whoop Upload Reminder
+  const wb=document.getElementById('whoopBanner');
+  if(dd.getDay()===0){wb.classList.add('show')}else{wb.classList.remove('show')}
+
+  const c=document.getElementById('pillars');c.innerHTML='';
+  const grouped={};
+  ACTIONS.forEach((a,i)=>{if(!grouped[a.pillar])grouped[a.pillar]={color:a.color,items:[]};grouped[a.pillar].items.push({...a,idx:i})});
+  Object.entries(grouped).forEach(([name,p])=>{
+    const div=document.createElement('div');div.className='pillar';
+    const dc=p.items.filter(it=>data.today.actions[it.idx]==='done').length;
+    div.innerHTML=`<div class="pillar-header"><div class="pillar-dot" style="background:${p.color}"></div><div class="pillar-name">${name}</div><div class="pillar-score">${dc}/${p.items.length}</div></div><div class="pillar-body"></div>`;
+    const body=div.querySelector('.pillar-body');
+    p.items.forEach(action=>{
+      const st=data.today.actions[action.idx];
+      const item=document.createElement('div');
+      item.className=`action-item ${st!=='pending'?st:''}`;
+      item.innerHTML=`<div class="checkbox">${st==='done'?checkSVG:st==='skipped'?xSVG:''}</div><div class="action-text">${action.text}</div><div class="action-meta">${action.meta}</div><div class="action-btns"><button class="action-btn btn-done" title="Done" onclick="event.stopPropagation()">✓</button><button class="action-btn btn-skip" title="Skip" onclick="event.stopPropagation()">✗</button><button class="action-btn btn-reset" title="Reset" onclick="event.stopPropagation()">↺</button></div>`;
+      item.querySelector('.btn-done').addEventListener('click',()=>setAction(action.idx,'done'));
+      item.querySelector('.btn-skip').addEventListener('click',()=>setAction(action.idx,'skipped'));
+      item.querySelector('.btn-reset').addEventListener('click',()=>setAction(action.idx,'pending'));
+      item.addEventListener('click',()=>{const s=data.today.actions[action.idx];setAction(action.idx,s==='pending'?'done':s==='done'?'skipped':'pending')});
+      body.appendChild(item);
+    });
+    c.appendChild(div);
+  });
+  updateProgress();renderHistory();updateSubmitBtn();
+}
+function setAction(i,s){data.today.actions[i]=s;save();render()}
+function updateProgress(){
+  const t=ACTIONS.length,d=data.today.actions.filter(a=>a==='done').length,s=data.today.actions.filter(a=>a==='skipped').length,p=t-d-s,pct=Math.round((d/t)*100);
+  document.getElementById('pct').textContent=pct+'%';
+  document.getElementById('progressFill').style.width=pct+'%';
+  document.getElementById('doneCount').textContent=d;
+  document.getElementById('skipCount').textContent=s;
+  document.getElementById('pendingCount').textContent=p;
+}
+function updateSubmitBtn(){
+  const pending=data.today.actions.filter(a=>a==='pending').length;
+  const btn=document.getElementById('submitBtn'),hint=document.getElementById('submitHint');
+  if(data.today.completed){btn.textContent='Day Completed ✓';btn.disabled=true;hint.textContent='Open the summary to copy report or advance to next day';btn.onclick=()=>document.getElementById('modal').classList.add('open')}
+  else if(pending>0){btn.disabled=true;hint.textContent=`${pending} action(s) still pending`}
+  else{btn.disabled=false;hint.textContent='All actions marked — ready to close the day'}
+}
+function completeDay(){
+  if(data.today.actions.filter(a=>a==='pending').length>0)return;
+  data.today.notes=document.getElementById('notesArea').value;
+  data.today.completed=true;
+  const d=data.today.actions.filter(a=>a==='done').length,s=data.today.actions.filter(a=>a==='skipped').length,pct=Math.round((d/ACTIONS.length)*100);
+  data.history.push({day:data.currentDay,date:fmtShort(getDayDate(data.currentDay)),actions:[...data.today.actions],actionKeys:ACTIONS.map(a=>a.key),notes:data.today.notes,pct});
+  save();
+  document.getElementById('modalPct').textContent=pct+'%';
+  document.getElementById('modalTitle').textContent=pct>=70?'💪 Solid Day':pct>=50?'Not Bad':'Tough Day';
+  document.getElementById('modalSub').textContent=`Day ${data.currentDay} — ${fmtShort(getDayDate(data.currentDay))}`;
+  const streak=getStreak();
+  let detail=`${d} done, ${s} skipped out of ${ACTIONS.length}.`;
+  if(streak>0)detail+=` | 🔥 ${streak}-day streak!`;
+  document.getElementById('modalDetail').textContent=detail;
+  const al=document.getElementById('modalActions');al.innerHTML='';
+  ACTIONS.forEach((a,i)=>{
+    const st=data.today.actions[i];
+    const row=document.createElement('div');row.className='modal-action-row';
+    row.innerHTML=`<span class="modal-action-name">${a.text}</span><span class="modal-action-status ${st==='done'?'status-done':'status-skipped'}">${st==='done'?'✓ Done':'✗ Skipped'}</span>`;
+    al.appendChild(row);
+  });
+  document.getElementById('modal').classList.add('open');
+  render();
+}
+function generateReport(){
+  const h=data.history[data.history.length-1];
+  if(!h)return'';
+  let r=`PRIME Day ${h.day} Report (${h.date})\n`;
+  r+=`Completion: ${h.pct}%\n\n`;
+  r+=`Actions:\n`;
+  ACTIONS.forEach((a,i)=>{r+=`- [${h.actions[i]==='done'?'x':' '}] ${a.text} (${a.pillar})\n`});
+  if(h.notes){r+=`\nNotes: ${h.notes}\n`}
+  r+=`\nStreak: ${getStreak()} days`;
+  r+=`\nTotal days completed: ${data.history.length}`;
+  if(data.history.length>1){
+    const avg=Math.round(data.history.reduce((s,d)=>s+d.pct,0)/data.history.length);
+    r+=`\nAverage completion: ${avg}%`;
+  }
+  return r;
+}
+function copyReport(){
+  const report=generateReport();
+  navigator.clipboard.writeText(report).then(()=>{
+    const toast=document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'),2000);
+  });
+}
+function advanceToNextDay(){
+  data.currentDay++;
+  data.today={actions:ACTIONS.map(()=>'pending'),notes:'',completed:false};
+  save();
+  document.getElementById('modal').classList.remove('open');
+  window.scrollTo({top:0,behavior:'smooth'});
+  render();
+}
+function toggleHistory(){
+  const l=document.getElementById('historyList'),b=document.getElementById('histToggle');
+  l.classList.toggle('open');
+  b.textContent=l.classList.contains('open')?'▾ Past Days':'▸ Past Days';
+}
+function renderHistory(){
+  const l=document.getElementById('historyList');l.innerHTML='';
+  if(!data.history.length){l.innerHTML='<div style="color:var(--text-muted);font-size:13px;padding:8px 0">No completed days yet.</div>';return}
+  [...data.history].reverse().forEach(h=>{
+    const d=document.createElement('div');d.className='history-day';
+    const done=h.actions.filter(a=>a==='done').length,skip=h.actions.filter(a=>a==='skipped').length;
+    d.innerHTML=`<div class="history-day-name">Day ${h.day} <span style="color:var(--text-muted);font-size:12px;margin-left:8px">${h.date}</span></div><div class="history-day-stats"><span class="history-pct">${h.pct}%</span> · ${done}✓ ${skip}✗</div>`;
+    l.appendChild(d);
+  });
+}
+document.getElementById('notesArea').addEventListener('input',e=>{data.today.notes=e.target.value;save()});
+render();
+</script>
+</body>
+</html>
